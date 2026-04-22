@@ -1,0 +1,11 @@
+[PHP]
+version = "8.2"
+
+[VARIABLES]
+APP_ENV = "production"
+APP_DEBUG = "false"
+LOG_CHANNEL = "stderr"
+CACHE_STORE = "file"
+SESSION_DRIVER = "file"
+QUEUE_CONNECTION = "sync"
+FILESYSTEM_DISK = "public"
