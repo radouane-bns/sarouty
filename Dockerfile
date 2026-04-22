@@ -48,11 +48,11 @@ RUN chmod -R 775 storage bootstrap/cache
 # Storage link (safe at build time)
 RUN php artisan storage:link || true
 
+# Copy and make startup script executable
+COPY start.sh /start.sh
+RUN chmod +x /start.sh
+
 EXPOSE 8080
 
-# At runtime: clear old cache, migrate, then serve
-CMD php artisan config:clear && \
-    php artisan route:clear && \
-    php artisan view:clear && \
-    php artisan migrate --force && \
-    php -S 0.0.0.0:8080 -t public
+CMD ["/bin/sh", "/start.sh"]
+
