@@ -12,7 +12,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'agent', 'particulier', 'client') NOT NULL DEFAULT 'particulier'");
+        $driver = DB::getDriverName();
+
+        if ($driver === 'mysql') {
+            DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'agent', 'particulier', 'client') NOT NULL DEFAULT 'particulier'");
+        }
+        // SQLite ne supporte pas MODIFY COLUMN — on ignore
+        // (SQLite est uniquement utilisé en local/test, MySQL en production)
     }
 
     /**
@@ -20,8 +26,11 @@ return new class extends Migration
      */
     public function down(): void
     {
-        // Mettre à jour d'abord les utilisateurs 'client' avant de retirer la valeur
-        DB::table('users')->where('role', 'client')->update(['role' => 'particulier']);
-        DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'agent', 'particulier') NOT NULL DEFAULT 'particulier'");
+        $driver = DB::getDriverName();
+
+        if ($driver === 'mysql') {
+            DB::table('users')->where('role', 'client')->update(['role' => 'particulier']);
+            DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'agent', 'particulier') NOT NULL DEFAULT 'particulier'");
+        }
     }
 };
