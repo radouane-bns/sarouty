@@ -23,3 +23,14 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Fichiers de test (contiennent des secrets)
+test_brevo.php
+test_geo.php
+/public/brevo-test.html
+
+# Fichiers vidéo trop lourds pour GitHub
+*.mp4
+*.mov
+*.avi
+/public/herosection/
