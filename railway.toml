@@ -1,11 +1,10 @@
-[PHP]
-version = "8.2"
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
 
-[VARIABLES]
-APP_ENV = "production"
-APP_DEBUG = "false"
-LOG_CHANNEL = "stderr"
-CACHE_STORE = "file"
-SESSION_DRIVER = "file"
-QUEUE_CONNECTION = "sync"
-FILESYSTEM_DISK = "public"
+[deploy]
+startCommand = "php artisan migrate --force && php -S 0.0.0.0:$PORT -t public"
+healthcheckPath = "/"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
