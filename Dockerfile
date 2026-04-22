@@ -1,10 +1,21 @@
-FROM php:8.4-cli-alpine
+# ── Stage 1: Build frontend assets ───────────────────────────────────────────
+FROM node:20-alpine AS node-builder
 
-# Install system dependencies
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --prefer-offline
+COPY . .
+RUN npm run build
+
+# ── Stage 2: PHP Application ──────────────────────────────────────────────────
+FROM php:8.4-fpm-alpine
+
+# System dependencies (gettext pour envsubst)
 RUN apk add --no-cache \
     bash \
-    git \
-    curl \
+    nginx \
+    supervisor \
+    gettext \
     libpng-dev \
     libzip-dev \
     zip \
@@ -13,13 +24,16 @@ RUN apk add --no-cache \
     libxml2-dev \
     icu-dev \
     freetype-dev \
-    libjpeg-turbo-dev
+    libjpeg-turbo-dev \
+    postgresql-dev
 
-# Install PHP extensions
+# PHP extensions
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
  && docker-php-ext-install -j$(nproc) \
     pdo \
     pdo_mysql \
+    pdo_pgsql \
+    pgsql \
     mbstring \
     exif \
     pcntl \
@@ -29,30 +43,47 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     xml \
     ctype \
     fileinfo \
-    intl
+    intl \
+    opcache
 
-# Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# OPcache configuration
+RUN echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/opcache.ini \
+ && echo "opcache.memory_consumption=128" >> /usr/local/etc/php/conf.d/opcache.ini \
+ && echo "opcache.max_accelerated_files=10000" >> /usr/local/etc/php/conf.d/opcache.ini \
+ && echo "opcache.validate_timestamps=0" >> /usr/local/etc/php/conf.d/opcache.ini
+
+# Composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www
 
 # Copy project files
 COPY . .
 
-# Install PHP dependencies
+# Copy compiled frontend assets from Stage 1
+COPY --from=node-builder /app/public/build ./public/build
+
+# PHP dependencies (production only)
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# Set permissions
-RUN chmod -R 775 storage bootstrap/cache
+# Storage directories + permissions
+RUN mkdir -p storage/logs \
+             storage/framework/cache \
+             storage/framework/sessions \
+             storage/framework/views \
+             bootstrap/cache \
+ && chmod -R 775 storage bootstrap/cache \
+ && chown -R www-data:www-data /var/www
 
-# Storage link (safe at build time)
-RUN php artisan storage:link || true
+# Copy Docker configs
+COPY docker/nginx.conf.template /etc/nginx/nginx.conf.template
+COPY docker/supervisord.conf    /etc/supervisor/conf.d/supervisord.conf
+COPY docker/php-fpm.conf        /usr/local/etc/php-fpm.d/zzz-render.conf
 
-# Copy and make startup script executable
+# Startup script
 COPY start.sh /start.sh
 RUN chmod +x /start.sh
 
-EXPOSE 8080
+EXPOSE 10000
 
 CMD ["/bin/sh", "/start.sh"]
-

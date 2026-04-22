@@ -1,26 +1,38 @@
 #!/bin/sh
+set -e
 
-PORT=${PORT:-8080}
+PORT=${PORT:-10000}
+echo "=== Sarouty Starting on port $PORT ==="
 
-echo "=== Sarouty Startup ==="
-echo "PORT: $PORT"
+# ── 1. Générer la config Nginx avec le bon PORT ────────────────────────────
+envsubst '${PORT}' < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf
+echo "✓ Nginx config generated (port: $PORT)"
 
-# 1. Clear any stale build-time cache
+# ── 2. Laravel: caches de configuration ───────────────────────────────────
+echo "=== Laravel bootstrap ==="
+
+# Clear old build-time caches (si présents)
 php artisan config:clear 2>/dev/null || true
+php artisan cache:clear  2>/dev/null || true
 
-# 2. Start PHP server IMMEDIATELY so Railway healthcheck passes
-php -S 0.0.0.0:${PORT} -t public &
-PHP_PID=$!
+# Reconstruire les caches avec les vraies variables d'env
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+echo "✓ Caches built"
 
-echo "PHP server started on port $PORT (PID: $PHP_PID)"
+# ── 3. Storage link ────────────────────────────────────────────────────────
+php artisan storage:link --quiet 2>/dev/null || true
+echo "✓ Storage linked"
 
-# 3. Run migrations in background (non-blocking)
-(
-    sleep 5
-    echo "=== Running migrations ==="
-    php artisan migrate --force 2>&1 && echo "Migrations OK" || echo "Migrations skipped/failed"
-) &
+# ── 4. Migrations ─────────────────────────────────────────────────────────
+echo "=== Running migrations ==="
+php artisan migrate --force
+echo "✓ Migrations done"
 
-# 4. Keep container alive by waiting for PHP process
-echo "=== Server ready ==="
-wait $PHP_PID
+# ── 5. Optimisation des permissions ───────────────────────────────────────
+chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache 2>/dev/null || true
+
+# ── 6. Démarrer Nginx + PHP-FPM via Supervisor ────────────────────────────
+echo "=== Starting Supervisor (Nginx + PHP-FPM) ==="
+exec /usr/bin/supervisord -n -c /etc/supervisor/conf.d/supervisord.conf
