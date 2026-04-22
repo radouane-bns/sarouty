@@ -11,8 +11,6 @@ RUN apk add --no-cache \
     unzip \
     oniguruma-dev \
     libxml2-dev \
-    exif \
-    exiftool \
     icu-dev \
     freetype-dev \
     libjpeg-turbo-dev
