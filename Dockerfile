@@ -45,12 +45,14 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 # Set permissions
 RUN chmod -R 775 storage bootstrap/cache
 
-# Build assets & cache
-RUN php artisan config:cache \
- && php artisan route:cache \
- && php artisan view:cache \
- && php artisan storage:link || true
+# Storage link (safe at build time)
+RUN php artisan storage:link || true
 
 EXPOSE 8080
 
-CMD php artisan migrate --force && php -S 0.0.0.0:8080 -t public
+# At runtime: clear old cache, migrate, then serve
+CMD php artisan config:clear && \
+    php artisan route:clear && \
+    php artisan view:clear && \
+    php artisan migrate --force && \
+    php -S 0.0.0.0:8080 -t public
