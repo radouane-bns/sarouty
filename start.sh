@@ -1,21 +1,17 @@
 #!/bin/sh
-set -e
 
 echo "=== Sarouty Startup ==="
-echo "PORT: $PORT"
+echo "PORT: ${PORT:-8080}"
 echo "APP_ENV: $APP_ENV"
-echo "DB_CONNECTION: $DB_CONNECTION"
 
-# Clear any cached config from build time
-php artisan config:clear
-php artisan route:clear
-php artisan view:clear
+# Clear cached config from build time
+php artisan config:clear 2>/dev/null || true
 
-# Run migrations (will use DB_URL or DB_HOST from Railway env vars)
+# Try to run migrations (non-blocking - won't kill startup if it fails)
 echo "=== Running migrations ==="
-php artisan migrate --force
+php artisan migrate --force 2>&1 || echo "Migration skipped or failed - continuing startup"
 
-# Start PHP server
+# Start PHP server on Railway PORT (default 8080)
 PORT=${PORT:-8080}
-echo "=== Starting PHP server on port $PORT ==="
+echo "=== Starting PHP server on 0.0.0.0:${PORT} ==="
 exec php -S 0.0.0.0:${PORT} -t public
