@@ -3,7 +3,7 @@
     "description": "Plateforme immobilière Sarouty - Laravel 11",
     "type": "project",
     "require": {
-        "php": "^8.2",
+        "php": "^8.4",
         "laravel/framework": "^11.0",
         "laravel/breeze": "^2.0",
         "laravel/sanctum": "^4.0",
@@ -45,10 +45,6 @@
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,
-        "platform": {
-            "ext-pcntl": "8.4",
-            "ext-posix": "8.4"
-        },
         "allow-plugins": {
             "php-http/discovery": true
         }
